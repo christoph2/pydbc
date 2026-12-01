@@ -25,7 +25,7 @@ __copyright__ = """
    s. FLOSS-EXCEPTION.txt
 """
 __author__  = 'Christoph Schueler'
-__version__ = '1.0.125'
+__version__ = '1.0.126'
 
 
 VNDB_SCHEMA_VERSION = 1
