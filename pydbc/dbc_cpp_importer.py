@@ -88,6 +88,9 @@ def import_dbc_cpp(
             messages = "; ".join(d.message for d in errors)
             raise RuntimeError(f"DBC parsing failed: {messages}")
     db_file_name = path.with_suffix(".vndb").as_posix() if not in_memory else ":memory:"
+    if not in_memory:
+        # A stale/partial database from an earlier import would cause UNIQUE violations.
+        Path(db_file_name).unlink(missing_ok=True)
     vndb = VNDB.create(
         db_file_name, debug=debug, logLevel=logLevel
     )
@@ -184,6 +187,7 @@ def import_dbc_cpp(
     # 5. Messages & Signals
     messages: dict[int, Message] = {}
     db_signals: dict[tuple[int, str], Signal] = {}  # (msg_id, sig_name) -> Signal
+    linked_valuetables: set[int] = set()  # Object_Valuetable is unique per valuetable
 
     for msg_def in ast.messages:
         tx_node = nodes.get(msg_def.transmitter)
@@ -223,7 +227,8 @@ def import_dbc_cpp(
 
             # Link Signal to Valuetable if present
             vt = signal_vt_map.get((msg_def.id, sig_def.name))
-            if vt:
+            if vt and vt.rid not in linked_valuetables:
+                linked_valuetables.add(vt.rid)
                 ovt = Object_Valuetable(
                     object_type=0,  # Signal
                     object_rid=sig.rid,
@@ -259,7 +264,11 @@ def import_dbc_cpp(
             session.add(ms)
 
             # Receivers
+            seen_receivers: set[str] = set()
             for rcv_name in sig_def.receivers:
+                if rcv_name in seen_receivers:
+                    continue
+                seen_receivers.add(rcv_name)
                 rcv_node = nodes.get(rcv_name)
                 if rcv_node:
                     rxs = Node_RxSignal(
@@ -271,6 +280,8 @@ def import_dbc_cpp(
     # 6. Environment Variables
     env_vars: dict[str, EnvVar] = {}
     for ev_def in ast.environment_variables:
+        if ev_def.name in env_vars:
+            continue
         ev = EnvVar(
             name=ev_def.name,
             type=ev_def.type,

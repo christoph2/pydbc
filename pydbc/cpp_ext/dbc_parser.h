@@ -117,6 +117,27 @@ private:
         error(errMsg + " (got '" + cur.text + "')");
     }
 
+    // Many real-world DBCs omit the terminating ";"; tolerate it before the next statement.
+    void expectSemicolon(const std::string& errMsg) {
+        if (cur.type == TokenType::Semicolon) { advance(); return; }
+        if (cur.type == TokenType::EndOfFile || isStatementStart(cur.type)) return;
+        error(errMsg + " (got '" + cur.text + "')");
+    }
+
+    static bool isStatementStart(TokenType t) {
+        switch (t) {
+            case TokenType::KW_VERSION: case TokenType::KW_NS: case TokenType::KW_BS: case TokenType::KW_BU:
+            case TokenType::KW_VAL_TABLE: case TokenType::KW_BO: case TokenType::KW_CM: case TokenType::KW_BA_DEF_:
+            case TokenType::KW_BA_DEF_REL_: case TokenType::KW_BA_DEF_DEF_: case TokenType::KW_BA_DEF_DEF_REL_:
+            case TokenType::KW_BA_: case TokenType::KW_BA_REL_: case TokenType::KW_VAL: case TokenType::KW_EV:
+            case TokenType::KW_SIG_VALTYPE: case TokenType::KW_BO_TX_BU: case TokenType::KW_SIG_GROUP:
+            case TokenType::KW_SG_MUL_VAL: case TokenType::KW_SG:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     void error(const std::string& msg) {
         Diagnostic d; d.severity = Diagnostic::Severity::Error; d.file = file; d.line = cur.line; d.column = cur.column;
         d.message = msg;
@@ -224,7 +245,7 @@ private:
             if (cur.type == TokenType::String) { vd.description = cur.text; advance(); }
             vt.descriptions.push_back(vd);
         }
-        expect(TokenType::Semicolon, "Expected ';' after VAL_TABLE_");
+        expectSemicolon("Expected ';' after VAL_TABLE_");
         out.valueTables.push_back(vt);
     }
 
@@ -248,7 +269,7 @@ private:
         TraceGuard tg(*this, "parseSignal");
         advance(); // SG_
         Signal s;
-        if (cur.type == TokenType::Identifier) { s.name = cur.text; advance(); }
+        if (cur.type == TokenType::Identifier || cur.type == TokenType::Int) { s.name = cur.text; advance(); }
         // check for multiplexer indicator
         // Multiplexer indicator can be 'M' or 'm<number>'
         // The lexer might have read 'm123' as a single identifier.
@@ -327,7 +348,7 @@ private:
         if (cur.type == TokenType::Int) advance();
         if (cur.type == TokenType::Minus) advance();
         if (cur.type == TokenType::Int) advance();
-        expect(TokenType::Semicolon, "Expected ';' after SG_MUL_VAL_");
+        expectSemicolon("Expected ';' after SG_MUL_VAL_");
     }
 
     void parseComment(DbcFile& out) {
@@ -347,10 +368,13 @@ private:
         } else if (match(TokenType::KW_EV)) {
             c.type = Comment::Type::EnvVar;
             if (cur.type == TokenType::Identifier) { c.name = cur.text; advance(); }
+        } else if (cur.type == TokenType::Int) {
+            // Non-standard "CM_ <id> "text";" (BO_ omitted) is treated as a message comment.
+            c.type = Comment::Type::Message;
+            c.id = (uint32_t)toUInt(cur.text); advance();
         }
         if (cur.type == TokenType::String) { c.comment = cur.text; advance(); }
-        expect(TokenType::Semicolon, "Expected ';' after comment");
-        out.comments.push_back(c);
+        expectSemicolon("Expected ';' after comment");
     }
 
     void parseAttributeDefinition(DbcFile& out) {
@@ -376,7 +400,7 @@ private:
                 if (cur.type == TokenType::String) { ad.enumValues.push_back(cur.text); advance(); }
             }
         }
-        expect(TokenType::Semicolon, "Expected ';' after BA_DEF_");
+        expectSemicolon("Expected ';' after BA_DEF_");
         out.attributeDefinitions.push_back(ad);
     }
 
@@ -386,10 +410,10 @@ private:
         std::string name;
         std::string value;
         if (cur.type == TokenType::String) { name = cur.text; advance(); }
-        if (cur.type == TokenType::String || cur.type == TokenType::Int || cur.type == TokenType::Float) {
+        if (cur.type == TokenType::String || cur.type == TokenType::Int || cur.type == TokenType::Float || cur.type == TokenType::Identifier) {
             value = cur.text; advance();
         }
-        expect(TokenType::Semicolon, "Expected ';' after attribute default");
+        expectSemicolon("Expected ';' after attribute default");
         
         for (auto& ad : out.attributeDefinitions) {
             if (ad.name == name) {
@@ -419,10 +443,10 @@ private:
             if (cur.type == TokenType::Identifier) { av.objectName = cur.text; advance(); }
         }
 
-        if (cur.type == TokenType::String || cur.type == TokenType::Int || cur.type == TokenType::Float) {
+        if (cur.type == TokenType::String || cur.type == TokenType::Int || cur.type == TokenType::Float || cur.type == TokenType::Identifier) {
             av.value = cur.text; advance();
         }
-        expect(TokenType::Semicolon, "Expected ';' after BA_");
+        expectSemicolon("Expected ';' after BA_");
         out.attributeValues.push_back(av);
     }
 
@@ -448,7 +472,7 @@ private:
                 if (cur.type == TokenType::String) { ad.enumValues.push_back(cur.text); advance(); }
             }
         }
-        expect(TokenType::Semicolon, "Expected ';' after BA_DEF_REL_");
+        expectSemicolon("Expected ';' after BA_DEF_REL_");
         out.attributeDefinitions.push_back(ad);
     }
 
@@ -479,10 +503,10 @@ private:
             }
         }
 
-        if (cur.type == TokenType::String || cur.type == TokenType::Int || cur.type == TokenType::Float) {
+        if (cur.type == TokenType::String || cur.type == TokenType::Int || cur.type == TokenType::Float || cur.type == TokenType::Identifier) {
             av.value = cur.text; advance();
         }
-        expect(TokenType::Semicolon, "Expected ';' after BA_REL_");
+        expectSemicolon("Expected ';' after BA_REL_");
         out.attributeValues.push_back(av);
     }
 
@@ -505,7 +529,7 @@ private:
             if (cur.type == TokenType::String) { vd.description = cur.text; advance(); }
             vt.descriptions.push_back(vd);
         }
-        expect(TokenType::Semicolon, "Expected ';' after VAL_");
+        expectSemicolon("Expected ';' after VAL_");
         out.valueTables.push_back(vt);
     }
 
@@ -534,7 +558,7 @@ private:
                 if (cur.type == TokenType::Identifier) { ev.accessNodes.push_back(cur.text); advance(); }
             }
         }
-        expect(TokenType::Semicolon, "Expected ';' after EV_");
+        expectSemicolon("Expected ';' after EV_");
         out.environmentVariables.push_back(ev);
     }
 
@@ -546,7 +570,7 @@ private:
         if (cur.type == TokenType::Identifier) { sev.signalName = cur.text; advance(); }
         expect(TokenType::Colon, "Expected ':' after signal name");
         if (cur.type == TokenType::Int) { sev.valueType = (int)toInt(cur.text); advance(); }
-        expect(TokenType::Semicolon, "Expected ';' after SIG_VALTYPE_");
+        expectSemicolon("Expected ';' after SIG_VALTYPE_");
         out.signalExtendedValueTypes.push_back(sev);
     }
 
@@ -562,7 +586,7 @@ private:
                 if (cur.type == TokenType::Identifier) { mt.transmitters.push_back(cur.text); advance(); }
             }
         }
-        expect(TokenType::Semicolon, "Expected ';' after BO_TX_BU_");
+        expectSemicolon("Expected ';' after BO_TX_BU_");
         out.messageTransmitters.push_back(mt);
     }
 
@@ -577,7 +601,7 @@ private:
         while (cur.type == TokenType::Identifier) {
             sg.signals.push_back(cur.text); advance();
         }
-        expect(TokenType::Semicolon, "Expected ';' after SIG_GROUP_");
+        expectSemicolon("Expected ';' after SIG_GROUP_");
         out.signalGroups.push_back(sg);
     }
 };

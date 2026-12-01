@@ -211,6 +211,14 @@ private:
             }
             break;
         }
+        // Names starting with digits, e.g. "2017_5" or "64_BIT_LE"
+        if (pos < text.size() && (std::isalpha((unsigned char)text[pos]) || text[pos]=='_')
+            && !hasDot && std::isdigit((unsigned char)text[start])) {
+            while (pos < text.size() && isIdentChar(text[pos])) { pos++; advanceColumn(1); }
+            tk.text = text.substr(start, pos-start);
+            tk.type = TokenType::Identifier;
+            return tk;
+        }
         tk.text = text.substr(start, pos-start);
         if (tk.text.find('.')!=std::string::npos || tk.text.find('e')!=std::string::npos || tk.text.find('E')!=std::string::npos)
             tk.type = TokenType::Float;
@@ -222,7 +230,8 @@ private:
         Token tk;
         tk.line = line; tk.column = column;
         size_t start = pos;
-        while (pos < text.size() && isIdentChar(text[pos])) {
+        while (pos < text.size() && (isIdentChar(text[pos]) ||
+               (text[pos]=='-' && pos+1 < text.size() && isIdentChar(text[pos+1]) && !std::isdigit((unsigned char)text[pos+1])))) {
             pos++; advanceColumn(1);
         }
         // Special case for keywords ending with underscore like BO_
