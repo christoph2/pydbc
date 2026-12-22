@@ -42,9 +42,10 @@ dev = [
     "bumpver",
 ]
 docs = [
-    "sphinx",
-    "myst-parser",
-    "numpydoc",
+    "sphinx>=9.2.0; python_version >= '3.13'",
+    "myst-parser>=5.2.1; python_version >= '3.13'",
+    "docutils>=0.23.2; python_version >= '3.13'",
+    "numpydoc; python_version >= '3.13'",
 ]
 
 [project.urls]
