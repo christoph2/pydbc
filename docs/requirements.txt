@@ -1,4 +1,4 @@
 sphinx>=9.2.0
 myst-parser>=5.2.1
-docutils>=0.23.1
+docutils>=0.23.2
 numpydoc
