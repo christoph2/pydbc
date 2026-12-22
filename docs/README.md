@@ -14,7 +14,7 @@ python -m pip install -r docs/requirements.txt
 make -C docs html
 ```
 
-The HTML output is in `docs/_build/html/`. The Docutils minimum is 0.23.1;
+The HTML output is in `docs/_build/html/`. The Docutils minimum is 0.23.2;
 `poetry.lock` currently selects 0.23.2. Installing with pip from
 `docs/requirements.txt` or the `docs` extra does not use the lockfile.
 

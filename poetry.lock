@@ -1530,4 +1530,4 @@ docs = ["docutils", "myst-parser", "numpydoc", "sphinx"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10"
-content-hash = "16dae9b5cd83c45b9e9b4da5e73c49df1355fa420d996fa37f2a3d2331ab6d0d"
+content-hash = "297ed111fd56de1450cfe19a55c4f85c56e2e5d9e07c43905c5320a409c5cd09"
